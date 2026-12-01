@@ -104,7 +104,18 @@ function hh_suggestions(PDO $db, int $year): array {
     $answer = [];
     foreach (['quote','invoice'] as $type) {
         $row = hh_query($db, 'SELECT * FROM hh_sequences WHERE type=? AND year=? ORDER BY updated_at DESC, id DESC LIMIT 1', [$type,$year])->fetch();
-        $answer[$type] = $row ? ['next'=>$row['prefix'].str_pad((string)((int)$row['highest']+1),(int)$row['padding'],'0',STR_PAD_LEFT).'-'.$row['suffix'],'last'=>$row['last_number'],'year'=>$year] : ['next'=>'001-'.substr((string)$year,-2),'last'=>null,'year'=>$year];
+        if (!$row) { $answer[$type]=['next'=>'001-'.substr((string)$year,-2),'last'=>null,'year'=>$year]; continue; }
+        // Only documents still stored reserve numbers. Trash reserves its number
+        // until permanent removal; earlier gaps never renumber later documents.
+        $highest=0; $last=null;
+        $numbers=hh_query($db,'SELECT number FROM hh_documents WHERE type=? AND (number LIKE ? OR number LIKE ?)',[$type,'%-'.substr((string)$year,-2),'%-'.$year]);
+        while ($document=$numbers->fetch()) {
+            $series=hh_series($type,$document['number']);
+            if ($series && $series['id']===$row['id'] && ($last===null || $series['highest']>$highest)) {
+                $highest=$series['highest']; $last=$document['number'];
+            }
+        }
+        $answer[$type]=['next'=>$row['prefix'].str_pad((string)($highest+1),(int)$row['padding'],'0',STR_PAD_LEFT).'-'.$row['suffix'],'last'=>$last,'year'=>$year];
     }
     return $answer;
 }
@@ -126,6 +137,22 @@ function hh_find(PDO $db, string $id, int $now, bool $lock = false): array {
 function hh_pdf_path(string $key): string {
     if (!preg_match('/^[a-f0-9]{64}\.pdf\.php$/D', $key)) throw new RuntimeException('Clave PDF inválida.');
     return HH_DATA . '/pdf/' . $key;
+}
+function hh_permanent_delete(PDO $db, string $id, array $confirmation, int $now): void {
+    if (($confirmation['confirmId']??null)!==$id || !is_int($confirmation['revision']??null) || !is_int($confirmation['deletedAt']??null))
+        throw new HttpError(400,'Confirmá qué documento querés eliminar definitivamente.');
+    $db->beginTransaction();
+    try {
+        $row=hh_find($db,$id,$now,true);
+        if ($row['deleted_at']===null) throw new HttpError(409,'Solo se pueden eliminar definitivamente documentos de la papelera.');
+        if ((int)$row['revision']!==$confirmation['revision'] || (int)$row['deleted_at']!==$confirmation['deletedAt'])
+            throw new HttpError(409,'El documento cambió en otra sesión. Actualizá la papelera antes de eliminarlo.');
+        $file=hh_pdf_path($row['pdf_key']);
+        if (is_file($file) && !is_writable(dirname($file))) throw new HttpError(503,'No se puede borrar el PDF. Revisá los permisos del directorio privado.');
+        hh_query($db,'DELETE FROM hh_documents WHERE id=?',[$id]);
+        $db->commit();
+    } catch (Throwable $e) { if($db->inTransaction())$db->rollBack(); throw $e; }
+    if (is_file($file) && !unlink($file)) throw new HttpError(503,'Se eliminó el registro, pero no se pudo borrar el archivo PDF. Revisá los permisos del directorio privado.');
 }
 function hh_purge(PDO $db, int $now): int {
     $rows = hh_query($db, 'SELECT id,pdf_key FROM hh_documents WHERE expires_at IS NOT NULL AND expires_at<=? LIMIT 100',[$now])->fetchAll();

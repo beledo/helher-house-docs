@@ -298,3 +298,30 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.archive-action.permanent {
+  color: #a52c31;
+  border-color: #e8bbc0;
+  background: #fff5f5;
+  height: auto;
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+.archive-action.permanent span { overflow-wrap: anywhere; }
+.delete-dialog #delete-dialog-details { overflow-wrap: anywhere; }
+.delete-dialog #delete-dialog-warning { font-weight: 600; }
+.delete-dialog #delete-submit {
+  background: #a52c31;
+  border-color: #a52c31;
+}
+.delete-dialog .dialog-actions {
+  flex-wrap: wrap;
+}
+.delete-dialog .dialog-actions .button {
+  flex: 1 1 150px;
+  justify-content: center;
+  min-height: 44px;
+  white-space: normal;
+  text-align: center;
+}

@@ -25,3 +25,9 @@ Los cambios de `main` actualizan el código. La configuración, los PDF y la bas
 Si ya usabas una versión PHP con datos en `app/data`: respaldá primero esa carpeta y la base. Conservá el archivo `config.php` y el directorio `pdf` juntos y llevalos al directorio privado de esta instalación con permisos restringidos. La aplicación deja de leer el almacenamiento bajo la raíz web. Verificá el historial antes de activar actualizaciones automáticas.
 
 El historial del Site de ChatGPT no se copia con Git. La versión de Hostinger usa su propia base y requiere un traslado aparte si necesitás llevarte las facturas, clientes y archivos anteriores.
+
+## Papelera y numeración
+
+En Papelera podés recuperar un documento durante 30 días o usar **Eliminar definitivamente**. El cuadro de confirmación identifica el documento, el cliente y el importe. La eliminación definitiva borra el registro y su PDF y no puede deshacerse.
+
+La papelera reserva los números hasta la eliminación definitiva. El siguiente número se calcula desde el mayor número que siga guardado en la misma serie, año y tipo de documento. Por ejemplo: al borrar definitivamente la última factura `003-26`, después de `002-26` se sugiere de nuevo `003-26`. Si `004-26` sigue guardada, la siguiente continúa siendo `005-26`; ninguna factura existente cambia de número. Se conservan el prefijo y el formato de la serie. Un número del editor distinto de la sugerencia anterior se mantiene.

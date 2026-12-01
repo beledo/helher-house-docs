@@ -10,11 +10,11 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23143463'/%3E%3Cpath d='M9 8h4v7h6V8h4v16h-4v-6h-6v6H9z' fill='white'/%3E%3Cpath d='M25 5h3v5h-3z' fill='%23ed4339'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="assets/styles.css">
   <link rel="stylesheet" href="assets/access.css">
-  <link rel="stylesheet" href="assets/responsive.css">
+  <link rel="stylesheet" href="assets/responsive.css?v=3">
   <script src="assets/pdf-lib.min.js" defer></script>
   <script src="assets/fontkit.min.js" defer></script>
   <script src="assets/document.js" defer></script>
-  <script src="assets/app.js?v=2" defer></script>
+  <script src="assets/app.js?v=3" defer></script>
 </head>
 <body>
   <div class="app-header">
@@ -80,6 +80,16 @@
     <form id="client-form"><div class="dialog-heading"><h2 id="client-dialog-title">Guardar cliente</h2><button type="button" class="dialog-close" id="client-dialog-close" aria-label="Cerrar">×</button></div>
     <label>Nombre o razón social<input id="cd-name" maxlength="150" required autocomplete="off"></label><label>NIF / CIF / NIE<input id="cd-nif" maxlength="30" required autocomplete="off"></label><label>Domicilio<input id="cd-address" maxlength="220" required></label><div class="grid-two"><label>Código postal<input id="cd-postcode" maxlength="20" required></label><label>Localidad<input id="cd-city" maxlength="100" required></label></div><div class="grid-two"><label>Correo electrónico<input id="cd-email" maxlength="100" type="email"></label><label>Teléfono<input id="cd-phone" maxlength="50" type="tel"></label></div>
     <p class="field-hint">Los documentos ya guardados conservan sus datos originales.</p><p class="archive-error" id="client-form-error" role="alert" hidden></p><div class="dialog-actions"><button type="button" class="button secondary" id="client-dialog-cancel">Cancelar</button><button type="submit" class="button primary" id="client-submit">Guardar cliente</button></div></form>
+  </dialog>
+  <dialog id="delete-dialog" class="client-dialog delete-dialog" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-details delete-dialog-warning">
+    <form id="delete-form">
+      <div class="dialog-heading"><h2 id="delete-dialog-title">Eliminar definitivamente</h2><button type="button" class="dialog-close" id="delete-dialog-close" aria-label="Cerrar confirmación">×</button></div>
+      <p id="delete-dialog-details"></p>
+      <p id="delete-dialog-warning">Se eliminarán los datos y el PDF. Esta acción no se puede deshacer.</p>
+      <p class="field-hint">La numeración se recalcula desde el último documento que siga guardado. Las demás facturas y presupuestos conservan su número.</p>
+      <p class="archive-error" id="delete-form-error" role="alert" hidden></p>
+      <div class="dialog-actions"><button type="button" class="button secondary" id="delete-dialog-cancel" autofocus>Cancelar</button><button type="submit" class="button primary" id="delete-submit">Eliminar definitivamente</button></div>
+    </form>
   </dialog>
   <aside class="pdf-ready" id="pdf-ready" aria-labelledby="pdf-ready-title" hidden>
     <div class="pdf-ready-head"><p id="pdf-ready-title" role="status">PDF</p><button type="button" id="pdf-dismiss" aria-label="Cerrar opciones del PDF">×</button></div>

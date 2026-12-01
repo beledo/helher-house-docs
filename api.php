@@ -123,8 +123,12 @@ try {
         $count = (int)hh_query($db,'SELECT COUNT(*) FROM hh_documents WHERE '.$where,$params)->fetchColumn();
         hh_json(['documents'=>array_map('hh_metadata',$rows),'total'=>$count,'offset'=>$offset,'nextOffset'=>$offset+count($rows)<$count?$offset+count($rows):null]);
     }
-    if (!preg_match('/^documents\/([a-f0-9-]{36})(?:\/(pdf|restore))?$/iD',$route,$m)) throw new HttpError(404,'No se encontró esta acción.');
+    if (!preg_match('/^documents\/([a-f0-9-]{36})(?:\/(pdf|restore|permanent))?$/iD',$route,$m)) throw new HttpError(404,'No se encontró esta acción.');
     $id=$m[1]; $action=$m[2]??'';
+    if ($method==='DELETE' && $action==='permanent') {
+        hh_permanent_delete($db,$id,hh_body(),$now);
+        hh_json(['deletedId'=>$id]);
+    }
     if ($method==='PUT' && $action==='') hh_store($db,$id);
     $row=hh_find($db,$id,$now);
     if ($method==='GET' && $action==='pdf') {

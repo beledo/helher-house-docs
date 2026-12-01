@@ -26,6 +26,7 @@
   let documentSource=null, clientResolved=null, clientLookupVersion=0, clientLookupController=null, csrfToken=null, uploadPdf=false;
   let clientsRows=[],clientsNext=null,clientsVersion=0,clientsQuery='',clientModal=null;
   let reportRows=[],reportNext=null,reportVersion=0,reportPeriod=null;
+  let deletingDocument=null, permanentlyDeleting=false;
   const clauseDefault = 'Los precios estipulados en el presente documento se basan en condiciones normales de ejecución. Quedan expresamente excluidos los costes derivados de vicios ocultos, deficiencias estructurales previas, reparación de tuberías de agua o de desagüe, levantamiento de baldosas, desescombro extra o nivelación. Si las catas iniciales o el transcurso de la obra revelasen la necesidad de ejecutar dichas tareas, estas serán notificadas de inmediato al cliente y requerirán la aprobación de un presupuesto anexo.';
   const termsByType = { quote: '50% al aceptar el presupuesto y 50% al terminar el trabajo', invoice: 'VENCIMIENTO A LA VISTA' };
   const notesByType = { quote: '* ADELANTO DEL 50% A LA ACEPTACIÓN DEL PPTO.\n50% FINALIZACIÓN\n\n** SIN VICIOS OCULTOS', invoice: '' };
@@ -296,12 +297,14 @@
     try {
       const result=await api('/api/bootstrap?year='+year());
       if(version!==bootstrapVersion)return;
+      const previousSuggestion=suggestions[type]?.next;
+      const useSuggestedNumber=!editingId&&(!value('number')||value('number')===previousSuggestion);
       storeReady=true; suggestions=result.suggestions;
       csrfToken=result.csrfToken||csrfToken;uploadPdf=!!result.uploadPdf;
       $('history-count').textContent=String(result.counts.active);$('trash-count').textContent=String(result.counts.trash);
       if(applyCompany&&!companyTouched) {savedCompany=result.company;setCompany(savedCompany);}
       else if(applyCompany) savedCompany=result.company;
-      if(!value('number')&&!editingId&&suggestions[type])$('number').value=suggestions[type].next;
+      if(useSuggestedNumber&&suggestions[type])$('number').value=suggestions[type].next;
       $('connection-error').hidden=true;update();renderSequenceCards();
     }catch(error){connectionError(error.message);}
   }
@@ -358,7 +361,7 @@
     const trash=view==='trash';
     $('archive-title').textContent=trash?'Papelera':'Historial';
     $('archive-eyebrow').textContent=trash?'RECUPERACIÓN DE DOCUMENTOS':'DOCUMENTOS GUARDADOS';
-    $('archive-description').textContent=trash?'Podés recuperar cada documento durante 30 días desde su eliminación.':'Tus presupuestos y facturas, siempre disponibles.';
+    $('archive-description').textContent=trash?'Podés recuperar cada documento durante 30 días o eliminarlo definitivamente con su PDF.':'Tus presupuestos y facturas, siempre disponibles.';
     $('sequence-cards').hidden=trash;
     renderSequenceCards();
     if(changed){void loadBootstrap();void loadArchive();window.scrollTo({top:0,behavior:'smooth'});}
@@ -367,6 +370,7 @@
     $('sequence-cards').innerHTML=['quote','invoice'].map(kind=>{const s=suggestions[kind];return '<article class="sequence-card"><div class="sequence-card-top"><span class="document-kind '+kind+'">'+(kind==='quote'?'Presupuestos':'Facturas')+'</span><span>Serie '+year()+'</span></div><div class="sequence-number">'+engine.escape(s?.next||'—')+'<small>Siguiente número</small></div><div class="sequence-card-bottom"><span>Último: <strong>'+engine.escape(s?.last||'—')+'</strong></span><button type="button" data-new-type="'+kind+'">'+(kind==='quote'?'Nuevo presupuesto':'Nueva factura')+'</button></div></article>';}).join('');
   }
   const icons={duplicate:'<rect x="8" y="8" width="12" height="13" rx="1"/><path d="M16 8V3H3v13h5"/>',conversion:'<path d="M13 3h7v7M20 3l-8 8M9 3H4v18h16v-8M8 15h7m-7 3h7"/>',download:'<path d="M12 3v12m-4-4 4 4 4-4M5 16v5h14v-5"/>',edit:'<path d="m15 4 5 5M4 20l4-1L20 7l-4-4L4 15z"/>',trash:'<path d="M4 7h16M9 7V4h6v3m-9 0 1 14h10l1-14M10 11v6m4-6v6"/>',restore:'<path d="M3 5v6h6M4 10a8 8 0 1 1 1 9M12 7v5l3 2"/>'};
+  icons.permanent=icons.trash;
   function actionButton(action,row,label,visible='') {return '<button type="button" class="archive-action '+action+'" data-action="'+action+'" data-id="'+row.id+'" aria-label="'+engine.escape(label+' '+row.number)+'" title="'+engine.escape(label)+'"><svg viewBox="0 0 24 24" aria-hidden="true">'+icons[action]+'</svg>'+(visible?'<span>'+visible+'</span>':'')+'</button>';}
   function pdfLink(row, inReport=false) {
     return '<a class="'+(inReport?'button secondary':'archive-action download')+'" href="'+engine.escape(savedPdfUrl(row.id))+'" data-pdf-id="'+engine.escape(row.id)+'" data-pdf-type="'+(row.type==='invoice'?'invoice':'quote')+'" aria-label="'+engine.escape('Descargar PDF '+row.number)+'" title="Descargar PDF">'+(inReport?'PDF':'<svg viewBox="0 0 24 24" aria-hidden="true">'+icons.download+'</svg>')+'</a>';
@@ -380,7 +384,7 @@
     $('archive-list').innerHTML=archiveRows.map(row=>{
       const name=row.type==='invoice'?'Factura':'Presupuesto';
       const expiry=row.expiresAt?new Intl.DateTimeFormat('es-ES',{timeZone:'Europe/Madrid',day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date(row.expiresAt)):'';
-      return '<article class="archive-row"><div class="archive-document"><span class="document-kind '+row.type+'">'+name+'</span><strong>'+engine.escape(row.number)+'</strong><span class="archive-date">'+engine.formatDate(row.date)+'</span></div><div class="archive-client"><strong>'+engine.escape(row.clientName||'Sin cliente indicado')+'</strong><span>'+(view==='trash'?'Recuperable hasta '+expiry:'IVA '+row.taxRate+' % · Base '+engine.euro(row.base))+'</span></div><div class="archive-amount">'+engine.euro(row.total)+'<small>IVA incluido</small></div><div class="archive-actions">'+(view==='trash'?actionButton('restore',row,'Recuperar','Recuperar'):actionButton('edit',row,'Editar documento')+actionButton('duplicate',row,'Duplicar documento','Duplicar')+(row.type==='quote'?actionButton('conversion',row,'Convertir en factura','Facturar'):''))+pdfLink(row)+(view==='trash'?'':actionButton('trash',row,'Enviar a la papelera'))+'</div></article>';
+      return '<article class="archive-row"><div class="archive-document"><span class="document-kind '+row.type+'">'+name+'</span><strong>'+engine.escape(row.number)+'</strong><span class="archive-date">'+engine.formatDate(row.date)+'</span></div><div class="archive-client"><strong>'+engine.escape(row.clientName||'Sin cliente indicado')+'</strong><span>'+(view==='trash'?'Recuperable hasta '+expiry:'IVA '+row.taxRate+' % · Base '+engine.euro(row.base))+'</span></div><div class="archive-amount">'+engine.euro(row.total)+'<small>IVA incluido</small></div><div class="archive-actions">'+(view==='trash'?actionButton('restore',row,'Recuperar','Recuperar')+actionButton('permanent',row,'Eliminar definitivamente','Eliminar definitivamente'):actionButton('edit',row,'Editar documento')+actionButton('duplicate',row,'Duplicar documento','Duplicar')+(row.type==='quote'?actionButton('conversion',row,'Convertir en factura','Facturar'):''))+pdfLink(row)+(view==='trash'?'':actionButton('trash',row,'Enviar a la papelera'))+'</div></article>';
     }).join('');
   }
   async function loadArchive(more=false) {
@@ -458,8 +462,14 @@
   $('sequence-cards').addEventListener('click',event=>{const button=event.target.closest('[data-new-type]');if(button)resetDocument(button.dataset.newType);});
   $('archive-list').addEventListener('click',displayPdfOptions);
   $('archive-list').addEventListener('click',async event=>{
-    const button=event.target.closest('[data-action]');if(!button)return;button.disabled=true;
+    const button=event.target.closest('[data-action]');if(!button)return;
     const {action,id}=button.dataset;
+    if(action==='permanent'){
+      const row=archiveRows.find(document=>document.id===id);
+      if(view==='trash'&&row?.deletedAt)openDeleteDialog(row);
+      return;
+    }
+    button.disabled=true;
     try {
       if(action==='edit')await openDocument(id);
       else if(action==='duplicate'||action==='conversion')await openDocument(id,action);
@@ -471,6 +481,47 @@
       }
     }catch(error){if(view==='editor')showError(error.message);else{$('archive-error').textContent=error.message;$('archive-error').hidden=false;}}
     finally{button.disabled=false;}
+  });
+  function openDeleteDialog(row) {
+    deletingDocument={...row};
+    $('delete-form-error').hidden=true;
+    $('delete-dialog-details').textContent=(row.type==='invoice'?'Factura ':'Presupuesto ')+row.number+' · '+(row.clientName||'Sin cliente indicado')+' · '+engine.euro(row.total);
+    $('delete-dialog').showModal();
+    $('delete-dialog-cancel').focus();
+  }
+  function closeDeleteDialog() { if(!permanentlyDeleting)$('delete-dialog').close(); }
+  ['delete-dialog-close','delete-dialog-cancel'].forEach(id=>$(id).addEventListener('click',closeDeleteDialog));
+  $('delete-dialog').addEventListener('cancel',event=>{if(permanentlyDeleting)event.preventDefault();});
+  $('delete-dialog').addEventListener('close',()=>{deletingDocument=null;});
+  $('delete-form').addEventListener('submit',async event=>{
+    event.preventDefault();
+    if(permanentlyDeleting||!deletingDocument)return;
+    const row=deletingDocument;
+    permanentlyDeleting=true;
+    const controls=['delete-submit','delete-dialog-cancel','delete-dialog-close'];
+    controls.forEach(id=>{$(id).disabled=true;});
+    $('delete-submit').textContent='Eliminando…';
+    $('delete-form-error').hidden=true;
+    try {
+      await api('/api/documents/'+row.id+'/permanent',{method:'DELETE',body:JSON.stringify({confirmId:row.id,revision:row.revision,deletedAt:row.deletedAt})});
+      closePdf();
+      if(editingId===row.id){editingId=null;editingRevision=null;requestId=uuid();savedFingerprint=null;savedNumber=null;updateSaveLabels();}
+      archiveRows=archiveRows.filter(document=>document.id!==row.id);
+      renderArchive();
+      $('delete-dialog').close();
+      toast('Documento y PDF eliminados definitivamente. Numeración actualizada.');
+      await loadBootstrap();
+      await loadArchive();
+      const focus=$('archive-list').querySelector('[data-action]')||$('refresh-archive');
+      focus.focus();
+    } catch(error) {
+      $('delete-form-error').textContent=error.message;
+      $('delete-form-error').hidden=false;
+    } finally {
+      permanentlyDeleting=false;
+      controls.forEach(id=>{$(id).disabled=false;});
+      $('delete-submit').textContent='Eliminar definitivamente';
+    }
   });
   function clientKey(nif) {let key=String(nif||'').trim().toUpperCase().replace(/[\s.\-]/g,'');return /^ES[A-Z0-9]{9}$/.test(key)?key.slice(2):key;}
   function resetClientLookup(message=null) {
